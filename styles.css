@@ -197,7 +197,7 @@ body { background: var(--paper); }
 .topbar { align-items: center; margin-bottom: 24px; }
 .topbar h1 { font-size: clamp(30px, 6vw, 44px); letter-spacing: -.055em; }
 .icon-button { border: 0; box-shadow: 0 8px 24px rgba(16, 42, 67, .1); }
-.hero-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; margin: 0 0 22px; padding: 25px; border: 1px solid rgba(255,255,255,.08); border-radius: 28px; background: radial-gradient(circle at 90% 10%, rgba(239,131,84,.28), transparent 30%), linear-gradient(135deg, #102a43 0%, #153d55 100%); box-shadow: 0 22px 48px rgba(16,42,67,.2); }
+.hero-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; margin: 0 0 22px; padding: 25px; border: 1px solid rgba(255,255,255,.08); border-radius: 28px; background: radial-gradient(circle at 90% 10%, rgba(239,131,84,.28), transparent 30%), linear-gradient(135deg, #102a43 0%, #153d55 100%); box-shadow: 0 22px 48px rgba(16,42,67,.2); }
 .hero-copy { min-width: 0; }
 .hero-meta { display: flex; align-items: center; gap: 14px; margin-bottom: 13px; }
 .hero-day { color: #b7c9d9; font-size: 12px; font-weight: 800; letter-spacing: .12em; }
