@@ -1,0 +1,10 @@
+{
+  "name": "Business & Travel English",
+  "short_name": "Business English",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f7f9fc",
+  "theme_color": "#102a43",
+  "icons": []
+}

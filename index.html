@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#102a43" />
+    <meta name="description" content="通用商务、互联网业务、旅游行业与会员权益职业英语每日训练" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23102a43'/%3E%3Ctext x='50' y='66' text-anchor='middle' font-size='58' fill='white'%3EK%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="styles.css" />
+    <title>Business & Travel English</title>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">CAREER ENGLISH · BUSINESS & TRAVEL</p>
+          <h1>今天，练得能开口。</h1>
+          <p class="subtitle">商务汇报 · 互联网业务 · 旅游行业 · 会员权益</p>
+        </div>
+        <button class="icon-button" id="travelModeButton" type="button" aria-label="切换旅途模式" title="旅途模式">✈️</button>
+      </header>
+
+      <section class="streak-card" aria-label="学习进度">
+        <div class="streak-copy">
+          <span class="mini-label">DAY <span id="dayNumber">1</span> · 连续 <span id="streakCount">0</span> 天</span>
+          <strong id="progressTitle">先完成今天的 50 个词</strong>
+          <span id="progressText">0 / 50 已掌握 · 2 个对话待练</span>
+          <button class="checkin-button" id="checkinButton" type="button">今日打卡</button>
+        </div>
+        <div class="progress-ring" id="progressRing" aria-label="0% 完成">0%</div>
+      </section>
+
+      <nav class="tabs" aria-label="学习模块">
+        <button class="tab is-active" data-view="today" type="button">今日</button>
+        <button class="tab" data-view="words" type="button">词汇</button>
+        <button class="tab" data-view="dialogues" type="button">对话</button>
+        <button class="tab" data-view="quiz" type="button">小 Quiz</button>
+        <button class="tab" data-view="review" type="button">复习</button>
+        <button class="tab" data-view="archive" type="button">学习档案</button>
+      </nav>
+
+      <section id="todayView" class="view is-visible">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="todayLessonLabel">DAY 1 · BUSINESS, DATA & TRAVEL</p>
+            <h2>今天的训练路线</h2>
+          </div>
+          <span class="time-badge">约 25 分钟</span>
+        </div>
+        <div class="route-grid">
+          <button class="route-card" data-go="words" type="button">
+            <span class="route-number">01</span><strong>50 个职业词汇</strong><span>从 PPT 汇报、增长到会员权益</span>
+          </button>
+          <button class="route-card" data-go="dialogues" type="button">
+            <span class="route-number">02</span><strong>2 个实战对话</strong><span>客户开场 + 周度经营复盘</span>
+          </button>
+          <button class="route-card" data-go="review" type="button">
+            <span class="route-number">03</span><strong>快速复习</strong><span>只看你标记过的词和表达</span>
+          </button>
+          <button class="route-card" data-go="quiz" type="button">
+            <span class="route-number">04</span><strong>5 题小 Quiz</strong><span>像闯关一样检验今天的记忆</span>
+          </button>
+        </div>
+        <div class="callout">
+          <span class="callout-icon">✦</span>
+          <div><strong>今日输出</strong><p>用英文说出：我帮助谁、实现什么目标、通过什么方法。</p></div>
+        </div>
+      </section>
+
+      <section id="wordsView" class="view" hidden>
+        <div class="section-heading compact-heading">
+          <div><p class="eyebrow">50 WORDS</p><h2>职业词汇</h2></div>
+          <span class="counter" id="wordCounter">0 / 50</span>
+        </div>
+        <div class="search-row"><label class="search-box"><span>⌕</span><input id="wordSearch" type="search" placeholder="搜索英文、中文或例句" /></label><button class="small-button" id="randomWordButton" type="button">随机</button></div>
+        <div id="wordList" class="word-list"></div>
+      </section>
+
+      <section id="dialoguesView" class="view" hidden>
+        <div class="section-heading compact-heading"><div><p class="eyebrow">SPEAK OUT</p><h2>实战对话</h2></div><span class="time-badge">先听懂，再替换</span></div>
+        <div id="dialogueList" class="dialogue-list"></div>
+      </section>
+
+      <section id="quizView" class="view" hidden>
+        <div class="section-heading compact-heading"><div><p class="eyebrow">DAILY QUIZ</p><h2>今日小 Quiz</h2></div><span class="time-badge">5 题 · 约 3 分钟</span></div>
+        <div id="quizContainer" class="quiz-container"></div>
+      </section>
+
+      <section id="reviewView" class="view" hidden>
+        <div class="section-heading compact-heading"><div><p class="eyebrow">SPACED REVIEW</p><h2>你的复习卡</h2></div></div>
+        <div id="reviewEmpty" class="empty-state"><span>○</span><h3>还没有复习卡</h3><p>在词汇卡片上点“加入复习”，这里会自动收集。</p></div>
+        <div id="reviewList" class="word-list"></div>
+      </section>
+
+      <section id="archiveView" class="view" hidden>
+        <div class="section-heading compact-heading"><div><p class="eyebrow">LEARNING ARCHIVE</p><h2>学习档案</h2></div><span class="time-badge">本机保存</span></div>
+        <div class="archive-stats">
+          <div class="archive-stat"><strong id="archiveMasteredCount">0</strong><span>累计掌握词</span></div>
+          <div class="archive-stat"><strong id="archiveTotalCount">0</strong><span>词库总量</span></div>
+          <div class="archive-stat"><strong id="archiveUnmasteredCount">0</strong><span>待掌握词</span></div>
+        </div>
+        <div class="archive-block">
+          <div class="section-heading archive-heading"><div><p class="eyebrow">DAILY HISTORY</p><h3>往日学习进度</h3></div></div>
+          <div id="historyList" class="history-list"></div>
+        </div>
+        <div class="archive-block">
+          <div class="section-heading archive-heading"><div><p class="eyebrow">NOT MASTERED YET</p><h3>未掌握词汇库</h3></div><span class="counter" id="unmasteredCounter">0</span></div>
+          <label class="search-box archive-search"><span>⌕</span><input id="unmasteredSearch" type="search" placeholder="搜索英文、中文、Day 或例句" /></label>
+          <div id="unmasteredList" class="word-list"></div>
+        </div>
+      </section>
+
+      <button class="dictionary-launcher" id="dictionaryLauncher" type="button" hidden>⌕ 词典</button>
+      <aside class="dictionary-widget" id="dictionaryWidget" aria-label="在线词典" hidden>
+        <div class="dictionary-header" id="dictionaryDragHandle">
+          <div><p class="eyebrow">QUICK DICTIONARY</p><strong>随手查词</strong></div>
+          <button class="dictionary-close" id="dictionaryClose" type="button" aria-label="关闭词典">×</button>
+        </div>
+        <form class="dictionary-search" id="dictionaryForm">
+          <input id="dictionaryInput" type="search" placeholder="输入英文词汇" autocomplete="off" />
+          <button type="submit">查询</button>
+        </form>
+        <div class="dictionary-status" id="dictionaryStatus">可输入中文或英文 · 支持中译英</div>
+        <div class="dictionary-result" id="dictionaryResult"><p class="dictionary-hint">试试输入“用户留存”“会员权益”或 retention。</p></div>
+      </aside>
+
+      <footer class="app-footer"><span>离线可用 · 进度保存在本机</span><button id="resetButton" type="button">重置今天进度</button></footer>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="data/lessons.js"></script>
+    <script src="data/lessons-day-2-3.js"></script>
+    <script src="data/glossary.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
