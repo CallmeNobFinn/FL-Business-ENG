@@ -1,4 +1,4 @@
-const CACHE = "business-travel-english-v5";
+const CACHE = "business-travel-english-v6";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./data/lessons.js", "./data/lessons-day-2-3.js", "./data/glossary.js", "./manifest.webmanifest"];
 self.addEventListener("install", (event) => event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS))));
 self.addEventListener("activate", (event) => event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))));

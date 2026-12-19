@@ -21,14 +21,26 @@
         <button class="icon-button" id="travelModeButton" type="button" aria-label="切换旅途模式" title="旅途模式">✈️</button>
       </header>
 
-      <section class="streak-card" aria-label="学习进度">
-        <div class="streak-copy">
-          <span class="mini-label">DAY <span id="dayNumber">1</span> · 连续 <span id="streakCount">0</span> 天</span>
+      <section class="streak-card hero-card" aria-label="学习进度">
+        <div class="hero-copy">
+          <div class="hero-meta"><span class="mini-label" id="todayDateLabel">THURSDAY · DEC 19</span><span class="hero-day">DAY <b id="dayNumber">1</b></span></div>
+          <p class="hero-lesson-label" id="heroLessonLabel">BUSINESS, DATA & TRAVEL</p>
           <strong id="progressTitle">先完成今天的 50 个词</strong>
           <span id="progressText">0 / 50 已掌握 · 2 个对话待练</span>
-          <button class="checkin-button" id="checkinButton" type="button">今日打卡</button>
+          <div class="hero-actions"><button class="hero-primary" id="startTodayButton" type="button">开始今天的训练 <span>↗</span></button><button class="checkin-button" id="checkinButton" type="button">今日打卡</button><span class="streak-note">连续 <b id="streakCount">0</b> 天</span></div>
         </div>
-        <div class="progress-ring" id="progressRing" aria-label="0% 完成">0%</div>
+        <div class="hero-side">
+          <div class="progress-ring" id="progressRing" aria-label="0% 完成">0%</div>
+          <span class="progress-caption">TODAY'S PROGRESS</span>
+        </div>
+        <div class="hero-mix" aria-label="今日词汇组成">
+          <div class="mix-header"><span>今日 50 词</span><b id="heroWordCount">0 / 50</b></div>
+          <div class="mix-bars">
+            <div class="mix-item"><span><i class="mix-dot mix-dot-warm"></i>未掌握</span><b id="mixUnmastered">10</b></div>
+            <div class="mix-item"><span><i class="mix-dot mix-dot-blue"></i>复习</span><b id="mixReview">15</b></div>
+            <div class="mix-item"><span><i class="mix-dot mix-dot-light"></i>新词</span><b id="mixNew">25</b></div>
+          </div>
+        </div>
       </section>
 
       <nav class="tabs" aria-label="学习模块">
@@ -49,7 +61,7 @@
           <span class="time-badge">约 25 分钟</span>
         </div>
         <div class="route-grid">
-          <button class="route-card" data-go="words" type="button">
+          <button class="route-card route-feature" data-go="words" type="button">
             <span class="route-number">01</span><strong>50 个职业词汇</strong><span>从 PPT 汇报、增长到会员权益</span>
           </button>
           <button class="route-card" data-go="dialogues" type="button">

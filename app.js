@@ -37,6 +37,9 @@
     const day = String(date.getDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
   }
+  function formatHeroDate(date = new Date()) {
+    return new Intl.DateTimeFormat("en-US", {weekday: "long", month: "short", day: "numeric"}).format(date).toUpperCase();
+  }
   function getYesterdayKey() {
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
@@ -299,6 +302,12 @@
     const ring = $("#progressRing"); ring.textContent = `${percent}%`; ring.style.background = `conic-gradient(var(--accent) ${percent * 3.6}deg, #35516c 0deg)`; ring.setAttribute("aria-label", `${percent}% 完成`);
     $("#dayNumber").textContent = courseDay;
     $("#todayLessonLabel").textContent = `DAY ${courseDay} · ${lesson.title.toUpperCase()}`;
+    $("#todayDateLabel").textContent = formatHeroDate();
+    $("#heroLessonLabel").textContent = lesson.title.toUpperCase();
+    $("#heroWordCount").textContent = `${count} / ${dailyPlan.length}`;
+    $("#mixUnmastered").textContent = breakdown.unmastered || 0;
+    $("#mixReview").textContent = breakdown.review || 0;
+    $("#mixNew").textContent = breakdown.new || 0;
     updateCheckin();
   }
   function renderLegacyWords(target, onlyReview = false) {
@@ -444,6 +453,7 @@
   document.querySelectorAll("[data-go]").forEach((button) => button.addEventListener("click", () => switchView(button.dataset.go)));
   $("#wordSearch").addEventListener("input", () => renderWords($("#wordList")));
   $("#unmasteredSearch").addEventListener("input", renderUnmastered);
+  $("#startTodayButton").addEventListener("click", () => { switchView("words"); window.scrollTo({top: 0, behavior: "smooth"}); });
   $("#randomWordButton").addEventListener("click", () => { const cards = $("#wordList").querySelectorAll(".word-card"); if (!cards.length) return; cards[Math.floor(Math.random() * cards.length)].scrollIntoView({behavior:"smooth", block:"center"}); });
   $("#checkinButton").addEventListener("click", () => { if (state.lastCheckin === todayKey) { showToast("今天已经打过卡了"); return; } state.streak = state.lastCheckin === getYesterdayKey() ? state.streak + 1 : 1; state.lastCheckin = todayKey; save(); updateCheckin(); showToast(`打卡成功，连续 ${state.streak} 天`); });
   $("#travelModeButton").addEventListener("click", () => { state.travel = !state.travel; document.body.classList.toggle("travel-mode", state.travel); save(); showToast(state.travel ? "已开启旅途模式" : "已关闭旅途模式"); });
