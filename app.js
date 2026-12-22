@@ -386,7 +386,7 @@
     const key = wordKey(word);
     const review = getReviewKeysFromProgress(item, progress);
     const nextReview = review.includes(key) ? review.filter((itemKey) => itemKey !== key) : [...review, key];
-    if (item.id === lesson.id) { state.review = nextReview; save(); } else { writeLessonProgress(item, {...progress, review: nextReview}); }
+    if (item.id === lesson.id) { state.review = nextReview; save(); } else { writeLessonProgress(item, {...progress, reviewKeys: nextReview}); }
     renderAll();
     showToast(nextReview.includes(key) ? "已加入复习卡" : "已移出复习卡");
   }
@@ -399,7 +399,7 @@
     const key = wordKey(word);
     const mastered = getMasteredKeys(item);
     const nextMastered = mastered.includes(key) ? mastered.filter((itemKey) => itemKey !== key) : [...mastered, key];
-    if (item.id === lesson.id) { state.mastered = nextMastered; save(); } else { writeLessonProgress(item, {...progress, mastered: nextMastered}); }
+    if (item.id === lesson.id) { state.mastered = nextMastered; save(); } else { writeLessonProgress(item, {...progress, masteredKeys: nextMastered}); }
     renderAll();
     showToast(nextMastered.includes(key) ? "记为已掌握" : "已移出掌握记录");
   }
