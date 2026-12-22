@@ -8,16 +8,48 @@
   const globalStateKey = "business-travel-english-progress";
   const historyKey = "business-travel-english-history";
   const dailyPlanKey = `business-travel-english-daily-${todayKey}`;
-  const savedLesson = JSON.parse(localStorage.getItem(stateKey) || "{}");
+  const dailyPlanVersion = 2;
+  function normalizeTerm(value) {
+    return String(value || "").toLowerCase().replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  }
+  function wordKey(word) { return normalizeTerm(word?.[0]); }
+  function unique(items) { return [...new Set(items)]; }
+  function normalizeWordKeys(item, values) {
+    if (!Array.isArray(values)) return [];
+    return unique(values.map((value) => {
+      const numericIndex = typeof value === "number" || (typeof value === "string" && /^\d+$/.test(value)) ? Number(value) : null;
+      return numericIndex !== null ? wordKey(item.words[numericIndex]) : normalizeTerm(value);
+    }).filter(Boolean));
+  }
+  function readStoredProgress(item) {
+    const raw = JSON.parse(localStorage.getItem(`business-travel-english-${item.id}`) || "{}");
+    return {
+      masteredKeys: normalizeWordKeys(item, raw.masteredKeys ?? raw.mastered),
+      reviewKeys: normalizeWordKeys(item, raw.reviewKeys ?? raw.review),
+      quiz: raw.quiz
+    };
+  }
+  const savedLesson = readStoredProgress(lesson);
   const savedGlobal = JSON.parse(localStorage.getItem(globalStateKey) || "{}");
   const state = {
-    mastered: savedLesson.mastered || [],
-    review: savedLesson.review || [],
+    mastered: savedLesson.masteredKeys,
+    review: savedLesson.reviewKeys,
     travel: savedGlobal.travel ?? savedLesson.travel ?? false,
     streak: Number(savedGlobal.streak ?? savedLesson.streak) || 0,
     lastCheckin: savedGlobal.lastCheckin ?? savedLesson.lastCheckin ?? "",
     quiz: savedLesson.quiz && savedLesson.quiz.date === todayKey ? savedLesson.quiz : createQuiz()
   };
+  function validateStoredProgress() {
+    window.LESSONS.forEach((item) => {
+      const rawText = localStorage.getItem(`business-travel-english-${item.id}`);
+      if (!rawText) return;
+      const raw = JSON.parse(rawText);
+      const normalized = readStoredProgress(item);
+      const repaired = {masteredKeys: normalized.masteredKeys, reviewKeys: normalized.reviewKeys, quiz: raw.quiz};
+      if (JSON.stringify(raw) !== JSON.stringify(repaired)) localStorage.setItem(`business-travel-english-${item.id}`, JSON.stringify(repaired));
+    });
+  }
+  validateStoredProgress();
   const dailyPlan = loadOrCreateDailyPlan();
   const pronunciationCache = new Map();
   let preferredVoice = null;
@@ -64,11 +96,19 @@
   }
   function readLessonProgress(item) {
     if (item.id === lesson.id) return state;
-    return JSON.parse(localStorage.getItem(`business-travel-english-${item.id}`) || "{}");
+    return readStoredProgress(item);
+  }
+  function getMasteredKeys(item) {
+    const progress = readLessonProgress(item);
+    return Array.isArray(progress.masteredKeys) ? progress.masteredKeys : normalizeWordKeys(item, progress.mastered);
+  }
+  function getReviewKeys(item) {
+    const progress = readLessonProgress(item);
+    return Array.isArray(progress.reviewKeys) ? progress.reviewKeys : normalizeWordKeys(item, progress.review);
   }
   function getMasteredIndexes(item) {
-    const progress = readLessonProgress(item);
-    return Array.isArray(progress.mastered) ? progress.mastered.filter((index) => Number.isInteger(index) && index >= 0 && index < item.words.length) : [];
+    const mastered = new Set(getMasteredKeys(item));
+    return item.words.map((word, index) => mastered.has(wordKey(word)) ? index : null).filter((index) => index !== null);
   }
   function getWordEntries(items = window.LESSONS.filter((item) => item.day <= courseDay)) {
     return items.flatMap((item) => item.words.map((word, index) => ({lessonId: item.id, lessonDay: item.day, lessonTitle: item.title, index, word})));
@@ -76,12 +116,11 @@
   function getEntryLesson(entry) { return window.LESSONS.find((item) => item.id === entry.lessonId); }
   function isEntryMastered(entry) {
     const item = getEntryLesson(entry);
-    return item ? getMasteredIndexes(item).includes(entry.index) : false;
+    return item ? getMasteredKeys(item).includes(wordKey(entry.word)) : false;
   }
   function isEntryInReview(entry) {
     const item = getEntryLesson(entry);
-    const progress = item ? readLessonProgress(item) : {};
-    return Array.isArray(progress.review) && progress.review.includes(entry.index);
+    return item ? getReviewKeys(item).includes(wordKey(entry.word)) : false;
   }
   function rotate(items, offset) {
     if (!items.length) return [];
@@ -89,56 +128,63 @@
     return [...items.slice(start), ...items.slice(0, start)];
   }
   function createDailyPlan() {
+    const activeLessonIsNew = lesson.day === courseDay;
+    const availableEntries = getWordEntries(window.LESSONS.filter((item) => item.day <= courseDay));
     const currentEntries = getWordEntries([lesson]);
-    if (courseDay === 1) return currentEntries.slice(0, 50).map((entry) => ({...entry, category: "new"}));
-
-    const pastEntries = getWordEntries().filter((entry) => entry.lessonDay < courseDay);
+    const pastEntries = availableEntries.filter((entry) => entry.lessonDay < lesson.day);
+    const seenBeforeCurrent = new Set(pastEntries.map((entry) => wordKey(entry.word)));
     const selected = [];
-    const selectedKeys = new Set();
+    const selectedTerms = new Set();
     const add = (entry, category) => {
-      const key = `${entry.lessonId}:${entry.index}`;
-      if (selectedKeys.has(key)) return false;
-      selectedKeys.add(key);
+      const key = wordKey(entry.word);
+      if (selectedTerms.has(key)) return false;
+      selectedTerms.add(key);
       selected.push({...entry, category});
       return true;
     };
-    const unmastered = rotate(pastEntries.filter((entry) => !isEntryMastered(entry)), courseDay * 7);
+    const unmasteredSource = activeLessonIsNew ? pastEntries : availableEntries;
+    const unmastered = rotate(unmasteredSource.filter((entry) => !isEntryMastered(entry)), courseDay * 7);
     unmastered.slice(0, 10).forEach((entry) => add(entry, "unmastered"));
     if (selected.filter((entry) => entry.category === "unmastered").length < 10) {
-      currentEntries.filter((entry) => !isEntryMastered(entry)).forEach((entry) => {
+      unmastered.slice(10).forEach((entry) => {
         if (selected.filter((item) => item.category === "unmastered").length < 10) add(entry, "unmastered");
       });
     }
 
-    const reviewPool = rotate(pastEntries.filter((entry) => !selectedKeys.has(`${entry.lessonId}:${entry.index}`)).sort((a, b) => Number(isEntryInReview(b)) - Number(isEntryInReview(a)) || Number(isEntryMastered(b)) - Number(isEntryMastered(a))), courseDay * 11);
+    const reviewPool = rotate(availableEntries.filter((entry) => isEntryInReview(entry) && !selectedTerms.has(wordKey(entry.word))), courseDay * 11);
     reviewPool.slice(0, 15).forEach((entry) => add(entry, "review"));
-    if (selected.filter((entry) => entry.category === "review").length < 15) {
-      currentEntries.filter((entry) => !selectedKeys.has(`${entry.lessonId}:${entry.index}`)).forEach((entry) => {
-        if (selected.filter((item) => item.category === "review").length < 15) add(entry, "review");
-      });
-    }
 
-    const newPool = rotate(currentEntries.filter((entry) => !selectedKeys.has(`${entry.lessonId}:${entry.index}`)), courseDay * 13);
+    const newPool = rotate(activeLessonIsNew ? currentEntries.filter((entry) => !seenBeforeCurrent.has(wordKey(entry.word)) && !isEntryMastered(entry) && !isEntryInReview(entry) && !selectedTerms.has(wordKey(entry.word))) : [], courseDay * 13);
     newPool.slice(0, 25).forEach((entry) => add(entry, "new"));
-    if (selected.length < 50) {
-      [...currentEntries, ...pastEntries].filter((entry) => !selectedKeys.has(`${entry.lessonId}:${entry.index}`)).forEach((entry) => {
-        if (selected.length < 50) add(entry, "new");
-      });
-    }
+    newPool.slice(25).forEach((entry) => { if (selected.length < 50) add(entry, "new"); });
     return selected.slice(0, 50);
+  }
+  function resolveDailyPlan(rawPlan) {
+    const records = Array.isArray(rawPlan) ? rawPlan : rawPlan?.plan;
+    if (!Array.isArray(records)) return null;
+    const seenTerms = new Set();
+    const restored = records.map((entry) => {
+      const item = window.LESSONS.find((candidate) => candidate.id === entry.lessonId);
+      const word = item?.words?.[entry.index];
+      if (!item || !word || !["unmastered", "review", "new"].includes(entry.category)) return null;
+      const term = wordKey(word);
+      if (seenTerms.has(term)) return null;
+      seenTerms.add(term);
+      return {...entry, lessonDay: item.day, lessonTitle: item.title, word};
+    }).filter(Boolean);
+    if (restored.length !== records.length) return null;
+    const priorTerms = new Set(getWordEntries(window.LESSONS.filter((item) => item.day < lesson.day)).map((entry) => wordKey(entry.word)));
+    const hasInvalidNewWord = restored.some((entry) => entry.category === "new" && (lesson.day !== courseDay || priorTerms.has(wordKey(entry.word))));
+    const hasInvalidReviewWord = restored.some((entry) => entry.category === "review" && !isEntryInReview(entry));
+    if (hasInvalidNewWord || hasInvalidReviewWord) return null;
+    return restored;
   }
   function loadOrCreateDailyPlan() {
     const saved = JSON.parse(localStorage.getItem(dailyPlanKey) || "null");
-    if (Array.isArray(saved) && saved.length) {
-      const restored = saved.map((entry) => {
-        const item = window.LESSONS.find((candidate) => candidate.id === entry.lessonId);
-        const word = item?.words?.[entry.index];
-        return item && word ? {...entry, lessonDay: item.day, lessonTitle: item.title, word} : null;
-      }).filter(Boolean);
-      if (restored.length === saved.length) return restored;
-    }
+    const restored = saved?.version === dailyPlanVersion ? resolveDailyPlan(saved) : null;
+    if (restored?.length) return restored;
     const plan = createDailyPlan();
-    localStorage.setItem(dailyPlanKey, JSON.stringify(plan.map(({lessonId, index, category}) => ({lessonId, index, category}))));
+    localStorage.setItem(dailyPlanKey, JSON.stringify({version: dailyPlanVersion, plan: plan.map(({lessonId, index, category}) => ({lessonId, index, category}))}));
     return plan;
   }
   function recordHistorySnapshot() {
@@ -147,7 +193,7 @@
     localStorage.setItem(historyKey, JSON.stringify(history));
   }
   function save() {
-    localStorage.setItem(stateKey, JSON.stringify({mastered: state.mastered, review: state.review, quiz: state.quiz}));
+    localStorage.setItem(stateKey, JSON.stringify({masteredKeys: unique(state.mastered), reviewKeys: unique(state.review), quiz: state.quiz}));
     localStorage.setItem(globalStateKey, JSON.stringify({streak: state.streak, lastCheckin: state.lastCheckin, travel: state.travel}));
     recordHistorySnapshot();
   }
@@ -294,7 +340,7 @@
     button.classList.toggle("is-checked", checkedIn);
   }
   function updateProgress() {
-    const count = dailyPlan.filter((entry) => isEntryMastered(entry)).length; const percent = Math.round(count / dailyPlan.length * 100);
+    const count = dailyPlan.filter((entry) => isEntryMastered(entry)).length; const percent = dailyPlan.length ? Math.round(count / dailyPlan.length * 100) : 0;
     const breakdown = dailyPlan.reduce((result, entry) => { result[entry.category] = (result[entry.category] || 0) + 1; return result; }, {});
     $("#wordCounter").textContent = `${count} / ${dailyPlan.length}`;
     $("#progressText").textContent = `${count} / ${dailyPlan.length} 已掌握 · ${breakdown.unmastered || 0} 未掌握 · ${breakdown.review || 0} 复习 · ${breakdown.new || 0} 新词 · Quiz ${state.quiz.completed ? `${state.quiz.score}/5` : "待完成"}`;
@@ -312,38 +358,46 @@
   }
   function renderLegacyWords(target, onlyReview = false) {
     const query = ($("#wordSearch")?.value || "").trim().toLowerCase();
-    const words = lesson.words.map((word, index) => ({word, index})).filter(({word, index}) => (!onlyReview || state.review.includes(index)) && (!query || word.join(" ").toLowerCase().includes(query)));
+    const words = lesson.words.map((word, index) => ({word, index})).filter(({word}) => (!onlyReview || state.review.includes(wordKey(word))) && (!query || word.join(" ").toLowerCase().includes(query)));
     target.innerHTML = words.length ? words.map(({word, index}) => {
-      const marked = state.review.includes(index); const mastered = state.mastered.includes(index);
+      const marked = state.review.includes(wordKey(word)); const mastered = state.mastered.includes(wordKey(word));
       return `<article class="word-card"><div class="word-top"><div><div class="word-title"><strong>${escapeHtml(word[0])}</strong><span class="pos">${escapeHtml(word[1])}</span></div><div class="meaning">${escapeHtml(word[2])}</div></div><button class="mark-button ${marked ? "is-marked" : ""}" data-review="${index}" type="button">${marked ? "已加入复习" : "加入复习"}</button></div><p class="example">${escapeHtml(word[3])}</p><div class="word-actions"><button class="audio-button" data-speak-word="${index}" type="button">🔊 原声单词</button><button class="audio-button" data-speak-example="${index}" type="button">🔊 自然例句</button><button class="small-button master-button" data-master="${index}" type="button">${mastered ? "✓ 已掌握" : "标记为已掌握"}</button></div></article>`;
     }).join("") : `<div class="empty-state"><span>⌕</span><h3>${onlyReview ? "复习卡还是空的" : "没有找到匹配词汇"}</h3><p>${onlyReview ? "去词汇页把容易忘的词加入复习。" : "换个英文或中文关键词试试。"}</p></div>`;
-    target.querySelectorAll("[data-review]").forEach((button) => button.addEventListener("click", () => { const index = Number(button.dataset.review); state.review = state.review.includes(index) ? state.review.filter((item) => item !== index) : [...state.review, index]; save(); renderAll(); showToast(state.review.includes(index) ? "已加入复习卡" : "已移出复习卡"); }));
-    target.querySelectorAll("[data-master]").forEach((button) => button.addEventListener("click", () => { const index = Number(button.dataset.master); state.mastered = state.mastered.includes(index) ? state.mastered.filter((item) => item !== index) : [...state.mastered, index]; save(); renderAll(); showToast(state.mastered.includes(index) ? "记为已掌握" : "已取消掌握"); }));
+    target.querySelectorAll("[data-review]").forEach((button) => button.addEventListener("click", () => { const index = Number(button.dataset.review); const key = wordKey(lesson.words[index]); state.review = state.review.includes(key) ? state.review.filter((item) => item !== key) : [...state.review, key]; save(); renderAll(); showToast(state.review.includes(key) ? "已加入复习卡" : "已移出复习卡"); }));
+    target.querySelectorAll("[data-master]").forEach((button) => button.addEventListener("click", () => { const index = Number(button.dataset.master); const key = wordKey(lesson.words[index]); state.mastered = state.mastered.includes(key) ? state.mastered.filter((item) => item !== key) : [...state.mastered, key]; save(); renderAll(); showToast(state.mastered.includes(key) ? "记为已掌握" : "已取消掌握"); }));
     target.querySelectorAll("[data-speak-word]").forEach((button) => button.addEventListener("click", () => playWordPronunciation(Number(button.dataset.speakWord))));
     target.querySelectorAll("[data-speak-example]").forEach((button) => button.addEventListener("click", () => { const word = lesson.words[Number(button.dataset.speakExample)]; speak(word[3], 0.9, 1.02); }));
   }
   function writeLessonProgress(item, progress) {
-    localStorage.setItem(`business-travel-english-${item.id}`, JSON.stringify({mastered: progress.mastered || [], review: progress.review || [], quiz: progress.quiz}));
+    localStorage.setItem(`business-travel-english-${item.id}`, JSON.stringify({masteredKeys: getMasteredKeysFromProgress(item, progress), reviewKeys: getReviewKeysFromProgress(item, progress), quiz: progress.quiz}));
+  }
+  function getMasteredKeysFromProgress(item, progress) {
+    return normalizeWordKeys(item, progress.masteredKeys ?? progress.mastered);
+  }
+  function getReviewKeysFromProgress(item, progress) {
+    return normalizeWordKeys(item, progress.reviewKeys ?? progress.review);
   }
   function toggleEntryReview(entry) {
     const item = getEntryLesson(entry);
     if (!item) return;
     const progress = readLessonProgress(item);
-    const review = Array.isArray(progress.review) ? [...progress.review] : [];
-    const nextReview = review.includes(entry.index) ? review.filter((index) => index !== entry.index) : [...review, entry.index];
+    const key = wordKey(entry.word);
+    const review = getReviewKeysFromProgress(item, progress);
+    const nextReview = review.includes(key) ? review.filter((itemKey) => itemKey !== key) : [...review, key];
     if (item.id === lesson.id) { state.review = nextReview; save(); } else { writeLessonProgress(item, {...progress, review: nextReview}); }
     renderAll();
-    showToast(nextReview.includes(entry.index) ? "已加入复习卡" : "已移出复习卡");
+    showToast(nextReview.includes(key) ? "已加入复习卡" : "已移出复习卡");
   }
   function toggleEntryMastered(entry) {
     const item = getEntryLesson(entry);
     if (!item) return;
     const progress = readLessonProgress(item);
-    const mastered = getMasteredIndexes(item);
-    const nextMastered = mastered.includes(entry.index) ? mastered.filter((index) => index !== entry.index) : [...mastered, entry.index];
+    const key = wordKey(entry.word);
+    const mastered = getMasteredKeys(item);
+    const nextMastered = mastered.includes(key) ? mastered.filter((itemKey) => itemKey !== key) : [...mastered, key];
     if (item.id === lesson.id) { state.mastered = nextMastered; save(); } else { writeLessonProgress(item, {...progress, mastered: nextMastered}); }
     renderAll();
-    showToast(nextMastered.includes(entry.index) ? "记为已掌握" : "已移出掌握记录");
+    showToast(nextMastered.includes(key) ? "记为已掌握" : "已移出掌握记录");
   }
   function getReviewEntries() { return getWordEntries().filter((entry) => isEntryInReview(entry)); }
   function renderWords(target, onlyReview = false) {
@@ -390,7 +444,7 @@
     const mastered = new Set();
     window.LESSONS.forEach((item) => {
       getMasteredIndexes(item).forEach((index) => {
-        mastered.add(item.words[index][0].trim().toLowerCase());
+        mastered.add(wordKey(item.words[index]));
       });
     });
     return mastered;
@@ -409,11 +463,13 @@
   function renderUnmastered() {
     const query = $("#unmasteredSearch").value.trim().toLowerCase();
     const items = [];
+    const seenTerms = new Set();
     window.LESSONS.filter((item) => item.day <= courseDay).forEach((item) => {
-      const mastered = new Set(getMasteredIndexes(item));
+      const mastered = new Set(getMasteredKeys(item));
       item.words.forEach((word, index) => {
+        const term = wordKey(word);
         const searchable = `${word.join(" ")} day ${item.day} ${item.title}`.toLowerCase();
-        if (!mastered.has(index) && (!query || searchable.includes(query))) items.push({item, word, index});
+        if (!mastered.has(term) && !seenTerms.has(term) && (!query || searchable.includes(query))) { seenTerms.add(term); items.push({item, word, index}); }
       });
     });
     $("#unmasteredCounter").textContent = items.length;
@@ -423,9 +479,10 @@
       if (!item) return;
       const index = Number(button.dataset.archiveIndex);
       const progress = readLessonProgress(item);
-      const mastered = getMasteredIndexes(item);
-      if (!mastered.includes(index)) mastered.push(index);
-      const nextProgress = {mastered, review: Array.isArray(progress.review) ? progress.review : [], quiz: progress.quiz};
+      const mastered = getMasteredKeys(item);
+      const key = wordKey(item.words[index]);
+      if (!mastered.includes(key)) mastered.push(key);
+      const nextProgress = {masteredKeys: mastered, reviewKeys: getReviewKeysFromProgress(item, progress), quiz: progress.quiz};
       if (item.id === lesson.id) { state.mastered = mastered; save(); } else { localStorage.setItem(`business-travel-english-${item.id}`, JSON.stringify(nextProgress)); }
       renderAll();
       showToast("已加入累计掌握词汇");
@@ -433,7 +490,7 @@
   }
   function renderArchive() {
     const allTerms = new Set();
-    window.LESSONS.filter((item) => item.day <= courseDay).forEach((item) => item.words.forEach((word) => allTerms.add(word[0].trim().toLowerCase())));
+    window.LESSONS.filter((item) => item.day <= courseDay).forEach((item) => item.words.forEach((word) => allTerms.add(wordKey(word))));
     const masteredTerms = getMasteredTermSet();
     $("#archiveMasteredCount").textContent = masteredTerms.size;
     $("#archiveTotalCount").textContent = allTerms.size;
