@@ -381,7 +381,9 @@
     const item = getEntryLesson(entry);
     if (!item) return;
     const progress = readLessonProgress(item);
-    const key = wordKey(entry.word);
+    const word = item.words[entry.index];
+    if (!word) return;
+    const key = wordKey(word);
     const review = getReviewKeysFromProgress(item, progress);
     const nextReview = review.includes(key) ? review.filter((itemKey) => itemKey !== key) : [...review, key];
     if (item.id === lesson.id) { state.review = nextReview; save(); } else { writeLessonProgress(item, {...progress, review: nextReview}); }
@@ -392,7 +394,9 @@
     const item = getEntryLesson(entry);
     if (!item) return;
     const progress = readLessonProgress(item);
-    const key = wordKey(entry.word);
+    const word = item.words[entry.index];
+    if (!word) return;
+    const key = wordKey(word);
     const mastered = getMasteredKeys(item);
     const nextMastered = mastered.includes(key) ? mastered.filter((itemKey) => itemKey !== key) : [...mastered, key];
     if (item.id === lesson.id) { state.mastered = nextMastered; save(); } else { writeLessonProgress(item, {...progress, mastered: nextMastered}); }
