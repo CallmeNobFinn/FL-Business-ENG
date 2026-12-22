@@ -8,7 +8,7 @@
   const globalStateKey = "business-travel-english-progress";
   const historyKey = "business-travel-english-history";
   const dailyPlanKey = `business-travel-english-daily-${todayKey}`;
-  const dailyPlanVersion = 2;
+  const dailyPlanVersion = 3;
   function normalizeTerm(value) {
     return String(value || "").toLowerCase().replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   }
